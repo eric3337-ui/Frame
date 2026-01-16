@@ -24,7 +24,7 @@ local CHAT_DELAY = 3
 local TARGET_PLAYER = nil
 
 ----------------------------------------------------
--- FAKE CHAT (COLOR LOGIC TAKEN FROM YOUR SCRIPT)
+-- FAKE CHAT
 ----------------------------------------------------
 local function fakeChatMessage(player, message)
 	if not player then return end
@@ -34,12 +34,12 @@ local function fakeChatMessage(player, message)
 		teamColor = player.Team.TeamColor.Color
 	end
 
-	-- Bubble chat (forced white by Roblox)
+	-- Bubble chat
 	if player.Character and player.Character:FindFirstChild("Head") then
 		ChatService:Chat(player.Character.Head, message, Enum.ChatColor.White)
 	end
 
-	-- TextChatService (this is the IMPORTANT colored name part)
+	-- TextChatService
 	local ok, channel = pcall(function()
 		return TextChatService.TextChannels.RBXGeneral
 	end)
@@ -147,7 +147,7 @@ Send.Font = Enum.Font.GothamBold
 Send.TextSize = 16
 
 ----------------------------------------------------
--- PLAYER LIST REFRESH (SAFE)
+-- PLAYER LIST REFRESH
 ----------------------------------------------------
 local function RefreshPlayers()
 	for _, child in ipairs(PlayerScroll:GetChildren()) do
