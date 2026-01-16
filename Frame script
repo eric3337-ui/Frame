@@ -1,0 +1,215 @@
+-- LocalScript (StarterPlayerScripts)
+
+----------------------------------------------------
+-- SERVICES
+----------------------------------------------------
+local Players = game:GetService("Players")
+local StarterGui = game:GetService("StarterGui")
+local ChatService = game:GetService("Chat")
+local TextChatService = game:GetService("TextChatService")
+local UserInputService = game:GetService("UserInputService")
+
+local LocalPlayer = Players.LocalPlayer
+
+----------------------------------------------------
+-- CONFIG
+----------------------------------------------------
+local TOGGLE_KEY = Enum.KeyCode.L   -- send
+local SHOW_KEY   = Enum.KeyCode.U   -- show gui
+local CHAT_DELAY = 3
+
+----------------------------------------------------
+-- TARGET
+----------------------------------------------------
+local TARGET_PLAYER = nil
+
+----------------------------------------------------
+-- FAKE CHAT (COLOR LOGIC TAKEN FROM YOUR SCRIPT)
+----------------------------------------------------
+local function fakeChatMessage(player, message)
+	if not player then return end
+
+	local teamColor = Color3.fromRGB(0, 162, 255)
+	if player.Team and player.Team.TeamColor then
+		teamColor = player.Team.TeamColor.Color
+	end
+
+	-- Bubble chat (forced white by Roblox)
+	if player.Character and player.Character:FindFirstChild("Head") then
+		ChatService:Chat(player.Character.Head, message, Enum.ChatColor.White)
+	end
+
+	-- TextChatService (this is the IMPORTANT colored name part)
+	local ok, channel = pcall(function()
+		return TextChatService.TextChannels.RBXGeneral
+	end)
+
+	if ok and channel then
+		local hexColor = string.format(
+			"#%02X%02X%02X",
+			teamColor.R * 255,
+			teamColor.G * 255,
+			teamColor.B * 255
+		)
+
+		channel:DisplaySystemMessage(string.format(
+			'<font color="%s">%s:</font> <font color="#FFFFFF">%s</font>',
+			hexColor,
+			player.DisplayName,
+			message
+		))
+	end
+
+	-- Legacy chat (same color behavior as your script)
+	StarterGui:SetCore("ChatMakeSystemMessage", {
+		Text = player.DisplayName .. ": " .. message,
+		Color = teamColor,
+		Font = Enum.Font.SourceSansBold,
+		FontSize = Enum.FontSize.Size24
+	})
+end
+
+----------------------------------------------------
+-- GUI
+----------------------------------------------------
+local ScreenGui = Instance.new("ScreenGui")
+ScreenGui.Name = "FakeChatGui"
+ScreenGui.ResetOnSpawn = false
+ScreenGui.Parent = LocalPlayer.PlayerGui
+
+local Main = Instance.new("Frame")
+Main.Parent = ScreenGui
+Main.Size = UDim2.fromScale(0.38, 0.22)
+Main.Position = UDim2.fromScale(0.31, 0.35)
+Main.BackgroundColor3 = Color3.fromRGB(25,25,25)
+Main.BorderSizePixel = 0
+Main.Active = true
+Main.Draggable = true
+
+local Title = Instance.new("TextLabel")
+Title.Parent = Main
+Title.Size = UDim2.new(1,0,0.18,0)
+Title.BackgroundTransparency = 1
+Title.Text = "Fake Chat"
+Title.TextColor3 = Color3.new(1,1,1)
+Title.Font = Enum.Font.GothamBold
+Title.TextSize = 18
+
+----------------------------------------------------
+-- PLAYER LIST
+----------------------------------------------------
+local PlayerScroll = Instance.new("ScrollingFrame")
+PlayerScroll.Parent = Main
+PlayerScroll.Position = UDim2.fromScale(0.03,0.25)
+PlayerScroll.Size = UDim2.fromScale(0.32,0.65)
+PlayerScroll.CanvasSize = UDim2.new()
+PlayerScroll.ScrollBarThickness = 4
+PlayerScroll.BackgroundColor3 = Color3.fromRGB(35,35,35)
+PlayerScroll.BorderSizePixel = 0
+
+local UIList = Instance.new("UIListLayout")
+UIList.Parent = PlayerScroll
+UIList.Padding = UDim.new(0,6)
+
+local PlayerTemplate = Instance.new("TextButton")
+PlayerTemplate.Size = UDim2.new(1,-6,0,30)
+PlayerTemplate.BackgroundColor3 = Color3.fromRGB(60,60,60)
+PlayerTemplate.TextColor3 = Color3.new(1,1,1)
+PlayerTemplate.Font = Enum.Font.Gotham
+PlayerTemplate.TextSize = 14
+PlayerTemplate.Visible = false
+
+----------------------------------------------------
+-- MESSAGE BOX
+----------------------------------------------------
+local Box = Instance.new("TextBox")
+Box.Parent = Main
+Box.PlaceholderText = "Type message..."
+Box.Size = UDim2.fromScale(0.6,0.28)
+Box.Position = UDim2.fromScale(0.38,0.35)
+Box.BackgroundColor3 = Color3.fromRGB(40,40,40)
+Box.TextColor3 = Color3.new(1,1,1)
+Box.ClearTextOnFocus = false
+Box.TextWrapped = true
+Box.TextYAlignment = Enum.TextYAlignment.Top
+
+----------------------------------------------------
+-- SEND BUTTON
+----------------------------------------------------
+local Send = Instance.new("TextButton")
+Send.Parent = Main
+Send.Size = UDim2.fromScale(0.6,0.18)
+Send.Position = UDim2.fromScale(0.38,0.7)
+Send.Text = "Send"
+Send.BackgroundColor3 = Color3.fromRGB(70,70,70)
+Send.TextColor3 = Color3.new(1,1,1)
+Send.Font = Enum.Font.GothamBold
+Send.TextSize = 16
+
+----------------------------------------------------
+-- PLAYER LIST REFRESH (SAFE)
+----------------------------------------------------
+local function RefreshPlayers()
+	for _, child in ipairs(PlayerScroll:GetChildren()) do
+		if child:IsA("TextButton") then
+			child:Destroy()
+		end
+	end
+
+	for _, plr in ipairs(Players:GetPlayers()) do
+		if plr ~= LocalPlayer then
+			local btn = PlayerTemplate:Clone()
+			btn.Visible = true
+			btn.Text = plr.DisplayName
+			btn.Parent = PlayerScroll
+
+			btn.MouseButton1Click:Connect(function()
+				TARGET_PLAYER = plr
+				for _, b in ipairs(PlayerScroll:GetChildren()) do
+					if b:IsA("TextButton") then
+						b.BackgroundColor3 = Color3.fromRGB(60,60,60)
+					end
+				end
+				btn.BackgroundColor3 = Color3.fromRGB(90,90,90)
+			end)
+		end
+	end
+
+	task.wait()
+	PlayerScroll.CanvasSize = UDim2.new(0,0,0,UIList.AbsoluteContentSize.Y + 6)
+end
+
+RefreshPlayers()
+Players.PlayerAdded:Connect(RefreshPlayers)
+Players.PlayerRemoving:Connect(RefreshPlayers)
+
+----------------------------------------------------
+-- SEND LOGIC
+----------------------------------------------------
+local function SendMessage()
+	if not TARGET_PLAYER then return end
+	if Box.Text == "" then return end
+
+	local text = Box.Text
+	Box.Text = ""
+	Main.Visible = false
+
+	task.delay(CHAT_DELAY, function()
+		fakeChatMessage(TARGET_PLAYER, text)
+	end)
+end
+
+Send.MouseButton1Click:Connect(SendMessage)
+
+----------------------------------------------------
+-- KEYBINDS
+----------------------------------------------------
+UserInputService.InputBegan:Connect(function(input, gpe)
+	if gpe then return end
+
+	if input.KeyCode == TOGGLE_KEY then
+		SendMessage()
+	elseif input.KeyCode == SHOW_KEY then
+		Main.Visible = true
+	end
+end)
