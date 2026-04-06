@@ -1,0 +1,218 @@
+-- AUTO CLICKER
+
+local player = game.Players.LocalPlayer
+local UIS = game:GetService("UserInputService")
+local VIM = game:GetService("VirtualInputManager")
+
+-- GUI
+local gui = Instance.new("ScreenGui", player.PlayerGui)
+
+-- MAIN
+local main = Instance.new("Frame", gui)
+main.Size = UDim2.new(0,270,0,220)
+main.Position = UDim2.new(0.05,0,0.55,0)
+main.BackgroundColor3 = Color3.fromRGB(18,18,22)
+Instance.new("UICorner", main).CornerRadius = UDim.new(0,12)
+
+local stroke = Instance.new("UIStroke", main)
+stroke.Color = Color3.fromRGB(100,140,255)
+
+-- TITLE BAR
+local title = Instance.new("TextLabel", main)
+title.Size = UDim2.new(1,0,0,35)
+title.Text = " AUTO CLICKER BETA VER🛠"
+title.BackgroundTransparency = 1
+title.TextColor3 = Color3.fromRGB(200,200,255)
+title.Font = Enum.Font.GothamBold
+
+-- MINIMIZE
+local minimize = Instance.new("TextButton", main)
+minimize.Size = UDim2.new(0,30,0,30)
+minimize.Position = UDim2.new(1,-35,0,5)
+minimize.Text = "-"
+minimize.BackgroundColor3 = Color3.fromRGB(40,40,50)
+Instance.new("UICorner", minimize)
+
+-- ✅ FIXED MINIMIZE
+local minimized = false
+local originalSize = main.Size
+
+minimize.MouseButton1Click:Connect(function()
+	minimized = not minimized
+
+	if minimized then
+		for _,v in ipairs(main:GetChildren()) do
+			if v ~= title and v ~= minimize then
+				v.Visible = false
+			end
+		end
+		main.Size = UDim2.new(0,270,0,40)
+	else
+		for _,v in ipairs(main:GetChildren()) do
+			if v ~= title and v ~= minimize then
+				v.Visible = true
+			end
+		end
+		main.Size = originalSize
+	end
+end)
+
+-- BUTTON STYLE
+local function btn(txt,x)
+	local b = Instance.new("TextButton", main)
+	b.Size = UDim2.new(0.4,0,0,35)
+	b.Position = x
+	b.Text = txt
+	b.BackgroundColor3 = Color3.fromRGB(0,120,255)
+	b.TextColor3 = Color3.new(1,1,1)
+	b.Font = Enum.Font.GothamBold
+	Instance.new("UICorner", b)
+	return b
+end
+
+local toggle = btn("START",UDim2.new(0.05,0,0.25,0))
+local add = btn("+ POINT",UDim2.new(0.55,0,0.25,0))
+
+-- SEQUENCE TOGGLE
+local seqBtn = btn("SEQ: OFF",UDim2.new(0.05,0,0.45,0))
+local sequence = false
+seqBtn.MouseButton1Click:Connect(function()
+	sequence = not sequence
+	seqBtn.Text = sequence and "SEQ: ON" or "SEQ: OFF"
+end)
+
+-- CLEAR
+local clear = btn("CLEAR",UDim2.new(0.55,0,0.45,0))
+clear.BackgroundColor3 = Color3.fromRGB(170,60,60)
+
+-- CPS SLIDER
+local slider = Instance.new("Frame", main)
+slider.Size = UDim2.new(0.9,0,0,20)
+slider.Position = UDim2.new(0.05,0,0.7,0)
+slider.BackgroundColor3 = Color3.fromRGB(40,40,50)
+Instance.new("UICorner", slider)
+
+local fill = Instance.new("Frame", slider)
+fill.Size = UDim2.new(0.2,0,1,0)
+fill.BackgroundColor3 = Color3.fromRGB(0,170,255)
+Instance.new("UICorner", fill)
+
+local cps = 10
+local dragging = false
+
+slider.InputBegan:Connect(function(input)
+	if input.UserInputType == Enum.UserInputType.Touch then
+		dragging = true
+	end
+end)
+
+UIS.InputEnded:Connect(function(input)
+	if input.UserInputType == Enum.UserInputType.Touch then
+		dragging = false
+	end
+end)
+
+UIS.InputChanged:Connect(function(input)
+	if dragging and input.UserInputType == Enum.UserInputType.Touch then
+		local pos = (input.Position.X - slider.AbsolutePosition.X)/slider.AbsoluteSize.X
+		pos = math.clamp(pos,0,1)
+		fill.Size = UDim2.new(pos,0,1,0)
+		cps = math.floor(1 + pos * 49)
+	end
+end)
+
+-- CPS LABEL
+local cpsLabel = Instance.new("TextLabel", main)
+cpsLabel.Size = UDim2.new(1,0,0,20)
+cpsLabel.Position = UDim2.new(0,0,0.8,0)
+cpsLabel.Text = "CPS: 10"
+cpsLabel.BackgroundTransparency = 1
+cpsLabel.TextColor3 = Color3.fromRGB(200,200,200)
+
+game:GetService("RunService").RenderStepped:Connect(function()
+	cpsLabel.Text = "CPS: "..cps
+end)
+
+-- DRAG UI
+local function dragify(obj)
+	local drag,start,inputStart
+	obj.InputBegan:Connect(function(i)
+		if i.UserInputType==Enum.UserInputType.Touch then
+			drag=true start=obj.Position inputStart=i.Position
+		end
+	end)
+	UIS.InputChanged:Connect(function(i)
+		if drag and i.UserInputType==Enum.UserInputType.Touch then
+			local delta=i.Position-inputStart
+			obj.Position=UDim2.new(start.X.Scale,start.X.Offset+delta.X,start.Y.Scale,start.Y.Offset+delta.Y)
+		end
+	end)
+	UIS.InputEnded:Connect(function(i)
+		if i.UserInputType==Enum.UserInputType.Touch then drag=false end
+	end)
+end
+
+dragify(main)
+
+-- POINTS
+local points = {}
+
+local function makePoint()
+	local p = Instance.new("Frame", gui)
+	p.Size = UDim2.new(0,40,0,40)
+	p.BackgroundColor3 = Color3.fromRGB(255,80,80)
+	Instance.new("UICorner", p).CornerRadius = UDim.new(1,0)
+
+	local txt = Instance.new("TextLabel", p)
+	txt.Size = UDim2.new(1,0,1,0)
+	txt.Text = tostring(#points+1)
+	txt.BackgroundTransparency = 1
+	txt.TextColor3 = Color3.new(1,1,1)
+	txt.Font = Enum.Font.GothamBold
+
+	p.Position = UDim2.new(0.5,#points*45,0.5,#points*45)
+
+	dragify(p)
+	table.insert(points,p)
+end
+
+add.MouseButton1Click:Connect(makePoint)
+
+clear.MouseButton1Click:Connect(function()
+	for _,p in pairs(points) do p:Destroy() end
+	points = {}
+end)
+
+-- CLICK SYSTEM
+local clicking = false
+
+toggle.MouseButton1Click:Connect(function()
+	clicking = not clicking
+	toggle.Text = clicking and "STOP" or "START"
+
+	if clicking then
+		task.spawn(function()
+			while clicking do
+				if sequence then
+					for _,p in ipairs(points) do
+						if not clicking then break end
+						local pos = p.AbsolutePosition + (p.AbsoluteSize/2)
+
+						VIM:SendMouseButtonEvent(pos.X,pos.Y,0,true,game,0)
+						VIM:SendMouseButtonEvent(pos.X,pos.Y,0,false,game,0)
+
+						task.wait(1/cps)
+					end
+				else
+					for _,p in pairs(points) do
+						local pos = p.AbsolutePosition + (p.AbsoluteSize/2)
+
+						VIM:SendMouseButtonEvent(pos.X,pos.Y,0,true,game,0)
+						VIM:SendMouseButtonEvent(pos.X,pos.Y,0,false,game,0)
+					end
+					task.wait(1/cps)
+				end
+			end
+		end)
+	end
+end)
